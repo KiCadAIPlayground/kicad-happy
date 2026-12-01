@@ -9,7 +9,7 @@ description: Extract structured specifications from electronic component datashe
 
 | Skill | Relationship |
 |-------|--------------|
-| `digikey` / `mouser` / `lcsc` / `element14` | **Producers** — download the PDFs under `<project>/datasheets/` that this skill extracts from |
+| `pcb-team:pcb-design` (`partdb.py datasheets <board>`) | **Producer** — downloads the PDFs under `<project>/datasheets/` that this skill extracts from (the `digikey` / `mouser` / `lcsc` / `element14` scripts remain as fallbacks) |
 | `kicad` | **Primary consumer** — VM-001/PU-001/FS-001/PP-001/LR-001/XT-001 + the datasheet-backed lookup detectors (AM-001/OV-001/TJ-001/FT-001/EX-001/PM-001) query extractions via `lookup(mpn)` for verified-IC knowledge |
 | `emc` | **Consumer** — switching-frequency, package-Rθ_JA, and operating-voltage data sharpen EMC heuristics |
 | `spice` | **Consumer (limited)** — the model resolver reads legacy `spice_specs` fields only; v1.4 typed facts are not used |
@@ -20,7 +20,7 @@ description: Extract structured specifications from electronic component datashe
 
 ## Purpose
 
-Extract structured, machine-readable specifications from component datasheet PDFs and make them available to analyzer skills. Works on whatever PDFs are downloaded under `<project>/datasheets/` (downloads are owned by distributor skills like `digikey`, `mouser`, `lcsc`, `element14`).
+Extract structured, machine-readable specifications from component datasheet PDFs and make them available to analyzer skills. Works on whatever PDFs are downloaded under `<project>/datasheets/` (downloads are owned by `pcb-team:pcb-design`; the distributor skills `digikey`, `mouser`, `lcsc`, `element14` remain as fallbacks).
 
 ## Scope
 
@@ -34,7 +34,7 @@ This skill owns:
 
 ## Non-goals
 
-- **No PDF downloading.** That is owned by distributor skills (`digikey`, `mouser`, `lcsc`, `element14`).
+- **No PDF downloading.** That is owned by `pcb-team:pcb-design` (`partdb.py datasheets <board>`), or the distributor skills as fallbacks.
 - **No global library.** Each project's extractions live in `<project>/datasheets/extracted/`. There is no shared cross-project cache.
 
 ## Cache location
@@ -115,7 +115,7 @@ Legacy detectors still call `get_regulator_features(mpn)` / `get_mcu_features(mp
 
 ## When to trigger this skill
 
-- **Immediately after downloading datasheets** via `sync_datasheets_digikey.py`, `sync_datasheets_lcsc.py`, or equivalent. Without extraction, IC-aware checks (VM-001 rail voltage, PS-001 power-good, PR-004 USB, DP-002 USB speed classification) fall back to heuristics on unknown ICs.
+- **Immediately after downloading datasheets** via `partdb.py datasheets <board>` (or `sync_datasheets_digikey.py` etc.). Without extraction, IC-aware checks (VM-001 rail voltage, PS-001 power-good, PR-004 USB, DP-002 USB speed classification) fall back to heuristics on unknown ICs.
 - **Before running analyzers on a new project** where datasheets are present but `datasheets/extracted/` is empty — the analyzers won't produce the extractions themselves.
 - **When a review flags low trust level** due to missing manufacturer evidence: extracting the ICs referenced by power regulators, MCUs, and high-speed peripherals typically flips `trust_level: low` → `mixed` or `high`.
 - **When a user asks for pin verification** ("verify U1 pin names match datasheet") — this skill's cached extraction is the authoritative source.
