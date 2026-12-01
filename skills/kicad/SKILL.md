@@ -23,21 +23,15 @@ description: >-
 
 | Skill | Purpose |
 |-------|---------|
-| `bom` | BOM extraction, enrichment, ordering, and export workflows |
-| `digikey` | Search DigiKey for parts (prototype sourcing) |
-| `mouser` | Search Mouser for parts (secondary prototype source) |
-| `lcsc` | Search LCSC for parts (production sourcing, JLCPCB) |
-| `element14` | Search Newark/Farnell/element14 (international sourcing, reliable datasheets) |
-| `jlcpcb` | PCB fabrication & assembly ordering |
-| `pcbway` | Alternative PCB fabrication & assembly |
+| `pcb-team:pcb-design` | Team skill: parts sourcing, BOM, ordering and datasheet PDFs via Part-DB |
 | `spice` | SPICE simulation verification of detected subcircuits |
 | `emc` | EMC pre-compliance risk analysis — consumes schematic + PCB analyzer output |
 
-**Handoff guidance:** Use this skill to parse schematics/PCBs and extract structured data. Hand off to `bom` for BOM enrichment, pricing, and ordering. Hand off to `digikey`/`mouser`/`lcsc`/`element14` for part searches and datasheet fetching. Hand off to `jlcpcb`/`pcbway` for fabrication ordering and DFM rule validation. During design reviews, run `spice` when a SPICE simulator is installed (check with `which ngspice ltspice xyce`) and `emc` when both schematic and PCB analysis are available. Report each result at its strength: a SPICE `pass` measured against a real criterion (expected cutoff, ratio, gain) is a check; an `info` bench, or one built on a generic part model, is a measurement, not verification; EMC findings with `confidence: heuristic` are pre-compliance screening, not a compliance result.
+**Handoff guidance:** Use this skill to parse schematics/PCBs and extract structured data. Hand off to `pcb-team:pcb-design` (Part-DB) for sourcing, BOM enrichment, pricing, ordering, and datasheet downloads. The distributor, `bom`, `jlcpcb` and `pcbway` skills are disabled for model invocation in this fork. During design reviews, run `spice` when a SPICE simulator is installed (check with `which ngspice ltspice xyce`) and `emc` when both schematic and PCB analysis are available. Report each result at its strength: a SPICE `pass` measured against a real criterion (expected cutoff, ratio, gain) is a check; an `info` bench, or one built on a generic part model, is a measurement, not verification; EMC findings with `confidence: heuristic` are pre-compliance screening, not a compliance result.
 
-**Before analysis:** When the user asks to analyze or review a KiCad project, check whether a `datasheets/` directory exists in the project. If not, and DigiKey API keys are available (`DIGIKEY_CLIENT_ID`), offer to sync datasheets first: "I can download datasheets for your components before analysis — this enables pin-level verification and decoupling validation against manufacturer specs. Want me to sync them?" If the user declines or no API keys are set, proceed without datasheets — the analysis works without them but datasheet verification findings won't be available.
+**Before analysis:** When the user asks to analyze or review a KiCad project, check whether a `datasheets/` directory exists in the project. If not, and Part-DB access is available, offer to fetch datasheets first via `pcb-team:pcb-design` (`hardware/tools/partdb.py datasheets <board>`): "I can download datasheets for your components before analysis — this enables pin-level verification and decoupling validation against manufacturer specs. Want me to sync them?" If the user declines or Part-DB is unavailable, proceed without datasheets — the analysis works without them but datasheet verification findings won't be available.
 
-**If you see a `DS-001` finding in the analyzer output** (severity `error`, detector `audit_datasheet_coverage`), no part on the BOM has datasheet evidence, so the review cannot make a datasheet-verified claim about any of them. Facts read from the KiCad files themselves (nets, pads, tracks, DRC/ERC results) can still be stated as raw-file verified. Stop and either (a) run the datasheet sync via `digikey` / `mouser` / `lcsc` / `element14` (whichever has credentials/stock), (b) populate MPNs on the BOM parts, or (c) state explicitly in the report that every pin-level, electrical, and regulator finding is *consistency only*, and do not use the words "verified", "confirmed", or "per datasheet" for those findings. `DS-002` (datasheets missing but MPNs set) and `DS-003` (partial MPN coverage) are softer variants with the same implication for the parts they cite.
+**If you see a `DS-001` finding in the analyzer output** (severity `error`, detector `audit_datasheet_coverage`), no part on the BOM has datasheet evidence, so the review cannot make a datasheet-verified claim about any of them. Facts read from the KiCad files themselves (nets, pads, tracks, DRC/ERC results) can still be stated as raw-file verified. Stop and either (a) fetch datasheets via `pcb-team:pcb-design` (`partdb.py datasheets <board>`), (b) populate MPNs on the BOM parts, or (c) state explicitly in the report that every pin-level, electrical, and regulator finding is *consistency only*, and do not use the words "verified", "confirmed", or "per datasheet" for those findings. `DS-002` (datasheets missing but MPNs set) and `DS-003` (partial MPN coverage) are softer variants with the same implication for the parts they cite.
 
 ## Design Review Contract
 
@@ -440,23 +434,13 @@ Default to thorough analysis unless the user asks for a quick review. The reason
 Before the Deep Review pass, check availability: the extraction cache
 (`datasheets/extracted/`) is the fast path; PDFs on disk
 (`datasheets/`) are the fallback — read them directly. If parts have
-neither, offer to sync datasheets (digikey / lcsc / mouser /
-element14 skills) before reviewing without them. Extractions carry a
+neither, offer to fetch datasheets (`pcb-team:pcb-design`) before reviewing without them. Extractions carry a
 quality flag — low-quality facts come back flagged, not hidden;
 decide whether to trust them or re-read the PDF.
 
 Datasheets are what separate a consistency check from a correctness check. Without them, you can confirm the design agrees with itself — but not that it matches the real-world parts. Obtain datasheets early in the workflow.
 
-**Automated sync (preferred):** Run datasheet sync scripts early in the workflow. They download datasheets for all components with MPNs into a shared `datasheets/` directory with an `manifest.json` manifest. Run the preferred source first; if some parts fail, try others — they share the same directory and skip already-downloaded files.
-
-```bash
-python3 <digikey-skill-path>/scripts/sync_datasheets_digikey.py <file.kicad_sch>
-python3 <lcsc-skill-path>/scripts/sync_datasheets_lcsc.py <file.kicad_sch>
-python3 <element14-skill-path>/scripts/sync_datasheets_element14.py <file.kicad_sch>
-python3 <mouser-skill-path>/scripts/sync_datasheets_mouser.py <file.kicad_sch>
-```
-
-DigiKey is best (direct PDF URLs). element14 is reliable (no bot protection). LCSC works for LCSC-only parts. Mouser is a last resort (often blocks downloads).
+**Team workflow (preferred):** Use `pcb-team:pcb-design`: `hardware/tools/partdb.py datasheets <board>` downloads the datasheets from Part-DB into `<board>/datasheets/*.pdf` and writes `manifest.json` in this skill's manifest format. Do not use the distributor sync scripts; the distributor skills are disabled for model invocation here (scripts remain on disk as fallbacks for CI).
 
 **Check for existing datasheets:** Before downloading, look for:
 - `<project>/datasheets/` with `manifest.json` (from a previous sync)

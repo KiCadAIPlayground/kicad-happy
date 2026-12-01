@@ -37,13 +37,7 @@ The verification pipeline has four stages. All must complete before verification
 
 ### Stage 1: Download datasheets
 
-Use `sync_datasheets_digikey.py` (or `fetch_datasheet_digikey.py` for individual parts) to download PDF datasheets for all ICs in the design. The script uses `analyze_schematic.py` to extract MPNs automatically.
-
-```bash
-python3 <digikey-skill-path>/scripts/sync_datasheets_digikey.py <project>.kicad_sch
-```
-
-`<digikey-skill-path>` is the installed digikey skill directory. Pass the root schematic; PDFs are saved to `datasheets/` beside it.
+Use `pcb-team:pcb-design` (`hardware/tools/partdb.py datasheets <board>`) to download PDF datasheets from Part-DB for all ICs in the design; PDFs and `manifest.json` land in `<board>/datasheets/`. The distributor `sync_datasheets_*.py` scripts remain on disk as fallbacks.
 
 ### Stage 2: LLM extraction
 

@@ -13,6 +13,7 @@ description: >-
   datasheets", "download datasheets for my board/project", or mentions a
   datasheets directory. DigiKey is the default distributor for prototyping. For
   BOM workflows, see the bom skill.
+disable-model-invocation: true
 ---
 
 # DigiKey Parts Search & Analysis
